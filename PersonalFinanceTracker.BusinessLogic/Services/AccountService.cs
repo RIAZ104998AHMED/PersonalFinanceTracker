@@ -230,6 +230,7 @@ public class AccountService : IAccountService
     {
         var account = await _dbContext.Accounts
             .FirstOrDefaultAsync(a => a.Id == id);
+        
 
         if (account is null)
         {
@@ -237,10 +238,21 @@ public class AccountService : IAccountService
                 "Account was not found.");
         }
 
+
         if (account.UserId != userId)
         {
             throw new ForbiddenException(
                 "You do not have access to this account.");
+        }
+
+        var hasRecurringOperations =
+    await _dbContext.RecurringOperations
+        .AnyAsync(r => r.AccountId == id);
+
+        if (hasRecurringOperations)
+        {
+            throw new ConflictException(
+                "The account cannot be deleted because it is used by a recurring operation.");
         }
 
         // R6

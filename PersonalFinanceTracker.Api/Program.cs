@@ -11,6 +11,8 @@ using PersonalFinanceTracker.BusinessLogic.Interfaces;
 using PersonalFinanceTracker.BusinessLogic.Services;
 using System.Text;
 using System.Text.Json.Serialization;
+using PersonalFinanceTracker.Api.Jobs;
+using Quartz;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,8 +73,16 @@ builder.Services.AddScoped<
     ExchangeRateService>();
 
 builder.Services.AddScoped<
+    IRecurringOperationProcessor,
+    RecurringOperationProcessor>();
+
+builder.Services.AddScoped<
     IAccountSummaryService,
     AccountSummaryService>();
+
+builder.Services.AddScoped<
+    IRecurringOperationService,
+    RecurringOperationService>();
 
 builder.Services
     .AddOptions<ExchangeRatesOptions>()
@@ -221,6 +231,95 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+
+var quartzConnectionString =
+    builder.Configuration
+        .GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "Database connection string is not configured.");
+
+builder.Services.AddQuartz(q =>
+{
+    q.UsePersistentStore(store =>
+    {
+        store.UsePostgres(
+            quartzConnectionString);
+
+        store.UseSystemTextJsonSerializer();
+
+        store.ConfigureStore(options =>
+        {
+            options.TablePrefix = "QRTZ_";
+            options.StoreJobDataAsStrings = true;
+        });
+
+        store.UseClustering();
+    });
+
+    var recurringJobKey =
+        new JobKey(
+            RecurringOperationsJob.JobName);
+
+    q.AddJob<RecurringOperationsJob>(
+        options =>
+            options.WithIdentity(
+                recurringJobKey));
+
+    q.AddTrigger(options =>
+        options
+            .ForJob(recurringJobKey)
+            .WithIdentity(
+                "recurring-operations-trigger")
+            .WithCronSchedule(
+                builder.Configuration[
+                    "Jobs:RecurringOperationsCron"]
+                ?? "0 5 0 * * ?",
+                cron =>
+                {
+                    cron.InTimeZone(
+                        TimeZoneInfo.Utc);
+
+                    cron.WithMisfireInstruction(
+    CronTriggerMisfireInstruction.FireAndProceed);
+                }));
+    var exchangeRatesJobKey =
+    new JobKey(
+        ExchangeRatesJob.JobName);
+
+    q.AddJob<ExchangeRatesJob>(
+        options =>
+            options.WithIdentity(
+                exchangeRatesJobKey));
+
+    q.AddTrigger(options =>
+        options
+            .ForJob(exchangeRatesJobKey)
+            .WithIdentity(
+                "exchange-rates-trigger")
+            .WithCronSchedule(
+                builder.Configuration[
+                    "Jobs:ExchangeRatesCron"]
+                ?? "0 10 0 * * ?",
+                cron =>
+                {
+                    cron.InTimeZone(
+                        TimeZoneInfo.Utc);
+
+                    cron.WithMisfireInstruction(
+                        CronTriggerMisfireInstruction.FireAndProceed);
+                }));
+});
+
+builder.Services.Configure<QuartzOptions>(
+    options =>
+    {
+        options.Scheduling.IgnoreDuplicates = true;
+    });
+
+builder.Services.AddQuartzHostedService(options =>
+{
+    options.WaitForJobsToComplete = true;
+});
 
 var app = builder.Build();
 

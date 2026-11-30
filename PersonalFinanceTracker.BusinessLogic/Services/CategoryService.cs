@@ -184,6 +184,16 @@ public class CategoryService : ICategoryService
                 "You do not have access to this category.");
         }
 
+        var hasRecurringOperations =
+  await _dbContext.RecurringOperations
+      .AnyAsync(r => r.CategoryId == id);
+
+        if (hasRecurringOperations)
+        {
+            throw new ConflictException(
+                "The category cannot be deleted because it is used by a recurring operation.");
+        }
+
         // R12:
         // A category referenced by an operation
         // cannot be deleted.
