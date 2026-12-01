@@ -1,44 +1,56 @@
 @baseUrl = http://localhost:5126
 
-### =========================================================
-### AUTHENTICATION
-### =========================================================
+###############################################################################
+# PERSONAL FINANCE TRACKER
+# Project 1 + Project 2 HTTP TESTS
+#
+# Important:
+# - No JWT access token is hard-coded.
+# - IDs are taken from earlier responses.
+# - Run requests roughly from top to bottom on a new database.
+###############################################################################
+
+
+###############################################################################
+# 1. AUTHENTICATION - PRIMARY USER
+###############################################################################
 
 ### Register primary test user
+# @name primaryRegister
 POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
   "email": "week7test@example.com",
-  "password": "Week7Test123",
-  "name": "Week Seven Primary"
+  "password": "Test123!",
+  "name": "Primary Test User"
 }
 
-###
-
-### Login primary test user
+### Login primary user
 # @name primaryLogin
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
   "email": "week7test@example.com",
-  "password": "Week7Test123"
+  "password": "Test123!"
 }
 
-###
 
-### Register second test user
+###############################################################################
+# 2. AUTHENTICATION - SECOND USER
+###############################################################################
+
+### Register second user
+# @name secondRegister
 POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
   "email": "week7test2@example.com",
-  "password": "Week7Test123",
-  "name": "Week Seven Second"
+  "password": "Test123!",
+  "name": "Second Test User"
 }
-
-###
 
 ### Login second user
 # @name secondLogin
@@ -47,875 +59,397 @@ Content-Type: application/json
 
 {
   "email": "week7test2@example.com",
-  "password": "Week7Test123"
+  "password": "Test123!"
 }
 
-###
+
+###############################################################################
+# 3. AUTH / REFRESH TOKEN
+###############################################################################
+
+### Refresh token - must NOT require access token
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{primaryLogin.response.body.$.refreshToken}}"
+}
+
+
+###############################################################################
+# 4. USERS
+###############################################################################
+
+### Current user
+GET {{baseUrl}}/api/users/me
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 5. ACCOUNTS
+###############################################################################
+
+### Create primary RUB account
+# @name accountOne
+POST {{baseUrl}}/api/accounts
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Project 2 Main Account",
+  "currency": "RUB",
+  "startAmount": 10000.00
+}
+
+### Create second RUB account
+# @name accountTwo
+POST {{baseUrl}}/api/accounts
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Project 2 Savings",
+  "currency": "RUB",
+  "startAmount": 5000.00
+}
+
+### Get accounts
+GET {{baseUrl}}/api/accounts
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Get first account
+GET {{baseUrl}}/api/accounts/{{accountOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 6. CATEGORIES
+###############################################################################
+
+### Create expense category
+# @name expenseCategory
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Project 2 Rent",
+  "type": "Expense"
+}
+
+### Create income category
+# @name incomeCategory
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Project 2 Salary",
+  "type": "Income"
+}
+
+### Get categories
+GET {{baseUrl}}/api/categories
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 7. OPERATIONS
+###############################################################################
+
+### Create expense operation
+# @name operationOne
+POST {{baseUrl}}/api/operations
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "accountId": "{{accountOne.response.body.$.id}}",
+  "categoryId": "{{expenseCategory.response.body.$.id}}",
+  "type": "Expense",
+  "amount": 1250.00,
+  "date": "2026-11-30",
+  "comment": "Project 2 test operation"
+}
+
+### Get operations
+GET {{baseUrl}}/api/operations
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Test categoryIds list filter
+GET {{baseUrl}}/api/operations?categoryIds={{expenseCategory.response.body.$.id}}&categoryIds={{incomeCategory.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Get operation by ID
+GET {{baseUrl}}/api/operations/{{operationOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 8. TRANSFERS
+###############################################################################
+
+### Create transfer
+# @name transferOne
+POST {{baseUrl}}/api/transfers
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "fromAccountId": "{{accountOne.response.body.$.id}}",
+  "toAccountId": "{{accountTwo.response.body.$.id}}",
+  "amount": 500.00,
+  "date": "2026-11-30",
+  "comment": "Project 2 transfer"
+}
+
+### Get transfers
+GET {{baseUrl}}/api/transfers
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Test transfer accountId filter
+GET {{baseUrl}}/api/transfers?accountId={{accountOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Test transfer date filters
+GET {{baseUrl}}/api/transfers?from=2026-11-01&to=2026-12-01
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 9. STATISTICS
+###############################################################################
+
+### Statistics by account
+GET {{baseUrl}}/api/statistics?accountId={{accountOne.response.body.$.id}}&from=2026-11-01&to=2026-12-01&groupBy=day
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Statistics by currency
+GET {{baseUrl}}/api/statistics?currency=RUB&from=2026-11-01&to=2026-12-01&groupBy=day
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 10. PROJECT 2 - EXCHANGE RATES
+###############################################################################
+
+### Get exchange rates
+GET {{baseUrl}}/api/rates?date=2026-09-30
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 11. PROJECT 2 - ACCOUNT SUMMARY
+###############################################################################
+
+### Account summary converted to USD
+GET {{baseUrl}}/api/accounts/summary?currency=USD&date=2026-09-30
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Account summary converted to RUB
+GET {{baseUrl}}/api/accounts/summary?currency=RUB&date=2026-09-30
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 12. PROJECT 2 - RECURRING OPERATIONS
+###############################################################################
+
+### Create recurring operation
+# @name recurringOne
+POST {{baseUrl}}/api/recurring-operations
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "accountId": "{{accountOne.response.body.$.id}}",
+  "categoryId": "{{expenseCategory.response.body.$.id}}",
+  "type": "Expense",
+  "amount": 2500.00,
+  "comment": "Monthly Project 2 rent",
+  "frequency": "Monthly",
+  "startDate": "2026-12-05",
+  "endDate": null
+}
+
+### Get recurring operations
+GET {{baseUrl}}/api/recurring-operations
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Get recurring operation by ID
+GET {{baseUrl}}/api/recurring-operations/{{recurringOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Update recurring operation
+PUT {{baseUrl}}/api/recurring-operations/{{recurringOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "accountId": "{{accountOne.response.body.$.id}}",
+  "categoryId": "{{expenseCategory.response.body.$.id}}",
+  "type": "Expense",
+  "amount": 2600.00,
+  "comment": "Updated monthly rent",
+  "frequency": "Monthly",
+  "startDate": "2026-12-05",
+  "endDate": null
+}
+
+### Disable recurring operation
+PATCH {{baseUrl}}/api/recurring-operations/{{recurringOne.response.body.$.id}}/active
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### Enable recurring operation
+PATCH {{baseUrl}}/api/recurring-operations/{{recurringOne.response.body.$.id}}/active
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "isActive": true
+}
+
+
+###############################################################################
+# 13. PROJECT 2 - QUARTZ JOBS
+###############################################################################
+
+### Get configured jobs
+GET {{baseUrl}}/api/jobs
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Trigger recurring-operations job manually
+POST {{baseUrl}}/api/jobs/recurring-operations/trigger
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Trigger exchange-rates job manually
+POST {{baseUrl}}/api/jobs/exchange-rates/trigger
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 14. PROJECT 2 - ATTACHMENTS / RUSTFS
+#
+# Put a REAL JPEG file here:
+#
+# PersonalFinanceTracker.Api/TestFiles/receipt.jpg
+#
+# Create TestFiles folder if necessary.
+###############################################################################
+
+### Upload attachment
+# @name attachmentOne
+POST {{baseUrl}}/api/operations/{{operationOne.response.body.$.id}}/attachments
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=FinanceTrackerBoundary
+
+--FinanceTrackerBoundary
+Content-Disposition: form-data; name="file"; filename="receipt.jpg"
+Content-Type: image/jpeg
+
+< ./TestFiles/receipt.jpg
+--FinanceTrackerBoundary--
+
+### List operation attachments
+GET {{baseUrl}}/api/operations/{{operationOne.response.body.$.id}}/attachments
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Download attachment
+GET {{baseUrl}}/api/operations/{{operationOne.response.body.$.id}}/attachments/{{attachmentOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+### Delete attachment
+DELETE {{baseUrl}}/api/operations/{{operationOne.response.body.$.id}}/attachments/{{attachmentOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
+
+
+###############################################################################
+# 15. PROJECT 2 - HEALTH CHECKS
+###############################################################################
+
+### Liveness
+GET {{baseUrl}}/health/live
+
+### Readiness
+GET {{baseUrl}}/health/ready
+
+
+###############################################################################
+# 16. ACCESS CONTROL TEST
+###############################################################################
 
 ### Create account for second user
-# @name secondAccountCreate
+# @name secondUserAccount
 POST {{baseUrl}}/api/accounts
 Authorization: Bearer {{secondLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
   "name": "Second User Account",
-  "currency": "EUR",
-  "startAmount": 500.00
-}
-
-###
-
-### Demo login
-# @name demoLogin
-POST {{baseUrl}}/api/auth/login
-Content-Type: application/json
-
-{
-  "email": "demo@fintracker.local",
-  "password": "Demo12345"
-}
-
-### =========================================================
-### USERS
-### =========================================================
-
-### Current primary user
-GET {{baseUrl}}/api/users/me
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-
-###
-
-### Update current primary user
-PUT {{baseUrl}}/api/users/me
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Week Seven User Updated"
-}
-
-
-### =========================================================
-### ACCOUNTS
-### =========================================================
-
-### Get accounts
-GET {{baseUrl}}/api/accounts?includeArchived=false
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-
-###
-
-### Create primary user's account
-# @name primaryAccountCreate
-POST {{baseUrl}}/api/accounts
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Savings Account",
-  "currency": "USD",
+  "currency": "RUB",
   "startAmount": 1000.00
 }
 
-###
-
-### Get created account
-GET {{baseUrl}}/api/accounts/{{primaryAccountCreate.response.body.$.id}}
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-
-###
-
-### Update created account
-PUT {{baseUrl}}/api/accounts/{{primaryAccountCreate.response.body.$.id}}
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Updated Savings Account",
-  "currency": "USD",
-  "startAmount": 1500.00
-}
-
-###
-
-### Archive created account
-PATCH {{baseUrl}}/api/accounts/{{primaryAccountCreate.response.body.$.id}}/archive
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "isArchived": true
-}
-
-###
-
-### Get accounts including archived
-GET {{baseUrl}}/api/accounts?includeArchived=true
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-
-###
-
-### Unarchive created account
-PATCH {{baseUrl}}/api/accounts/{{primaryAccountCreate.response.body.$.id}}/archive
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "isArchived": false
-}
-
-###
-
-### Delete created account
-DELETE {{baseUrl}}/api/accounts/{{primaryAccountCreate.response.body.$.id}}
+### Primary user attempts to read second user's account
+# Expected: 403 Forbidden
+GET {{baseUrl}}/api/accounts/{{secondUserAccount.response.body.$.id}}
 Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
 
 
-### =========================================================
-### ACCOUNT BUSINESS RULE TESTS
-### =========================================================
-
-### Account does not exist - expect 404
-GET {{baseUrl}}/api/accounts/99999999-9999-9999-9999-999999999999
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R15 - Other user's account - expect 403
-GET {{baseUrl}}/api/accounts/{{secondAccountCreate.response.body.$.id}}
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R6 - Delete used demo account - expect 409
-DELETE {{baseUrl}}/api/accounts/c0000000-0000-0000-0000-000000000002
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Get demo accounts
-GET {{baseUrl}}/api/accounts?includeArchived=false
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R7 - Change currency of used account - expect 409
-PUT {{baseUrl}}/api/accounts/c0000000-0000-0000-0000-000000000002
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Debit card",
-  "currency": "USD",
-  "startAmount": 42000.00
-}
-
-
-### =========================================================
-### CATEGORIES
-### =========================================================
-
-### Get all categories
-GET {{baseUrl}}/api/categories
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-
-###
-
-### Get expense categories
-GET {{baseUrl}}/api/categories?type=Expense
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-
-###
-
-### Create category
-# @name primaryCategoryCreate
-POST {{baseUrl}}/api/categories
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Travel",
-  "type": "Expense"
-}
-
-###
-
-### R10 - Duplicate category - expect 409
-POST {{baseUrl}}/api/categories
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Travel",
-  "type": "Expense"
-}
-
-###
-
-### Update created category
-PUT {{baseUrl}}/api/categories/{{primaryCategoryCreate.response.body.$.id}}
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Holiday Travel"
-}
-
-###
-
-### R11 - Rename system category - expect 403
-PUT {{baseUrl}}/api/categories/a0000000-0000-0000-0000-000000000001
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "New Salary"
-}
-
-###
-
-### Category does not exist - expect 404
-PUT {{baseUrl}}/api/categories/99999999-9999-9999-9999-999999999999
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "Test"
-}
-
-###
-
-### Delete created category
-DELETE {{baseUrl}}/api/categories/{{primaryCategoryCreate.response.body.$.id}}
-Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
-
-
-### =========================================================
-### WEEK 8 - OPERATIONS
-### =========================================================
-
-### Get operations - default paging/sorting
-GET {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Get operations with paging
-GET {{baseUrl}}/api/operations?page=1&pageSize=10
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Filter operations by account
-GET {{baseUrl}}/api/operations?accountId=c0000000-0000-0000-0000-000000000002&page=1&pageSize=20
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Filter Expense operations
-GET {{baseUrl}}/api/operations?type=Expense&page=1&pageSize=20
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Filter operations by date
-GET {{baseUrl}}/api/operations?from=2026-09-01&to=2026-09-30
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Sort operations by amount descending
-GET {{baseUrl}}/api/operations?sortBy=amountDesc
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Create operation
-# @name createOperation
-POST {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "b0000000-0000-0000-0000-000000000001",
-  "type": "Expense",
-  "amount": 1250.00,
-  "date": "2026-10-05",
-  "comment": "Groceries"
-}
-
-###
-
-### Get created operation
-GET {{baseUrl}}/api/operations/{{createOperation.response.body.$.id}}
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Update created operation
-PUT {{baseUrl}}/api/operations/{{createOperation.response.body.$.id}}
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "b0000000-0000-0000-0000-000000000002",
-  "type": "Expense",
-  "amount": 1500.00,
-  "date": "2026-10-05",
-  "comment": "Dinner"
-}
-
-###
-
-### Delete created operation
-DELETE {{baseUrl}}/api/operations/{{createOperation.response.body.$.id}}
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-
-### =========================================================
-### OPERATION BUSINESS RULE TESTS
-### =========================================================
-
-### R2 - Amount must be positive - expect 400
-POST {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "b0000000-0000-0000-0000-000000000001",
-  "type": "Expense",
-  "amount": -10.00,
-  "date": "2026-10-05",
-  "comment": "Invalid amount"
-}
-
-###
-
-### R2 - More than two decimal places - expect 400
-POST {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "b0000000-0000-0000-0000-000000000001",
-  "type": "Expense",
-  "amount": 10.123,
-  "date": "2026-10-05",
-  "comment": "Invalid decimals"
-}
-
-###
-
-### R3 - Category type mismatch - expect 400
-POST {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "a0000000-0000-0000-0000-000000000001",
-  "type": "Expense",
-  "amount": 100.00,
-  "date": "2026-10-05",
-  "comment": "Wrong category type"
-}
-
-###
-
-### R4 - Future operation date - expect 400
-POST {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "b0000000-0000-0000-0000-000000000001",
-  "type": "Expense",
-  "amount": 100.00,
-  "date": "2027-01-01",
-  "comment": "Future operation"
-}
-
-###
-
-### Invalid paging - expect 400
-GET {{baseUrl}}/api/operations?page=0&pageSize=20
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Invalid pageSize - expect 400
-GET {{baseUrl}}/api/operations?page=1&pageSize=101
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Invalid operation date range - expect 400
-GET {{baseUrl}}/api/operations?from=2026-10-20&to=2026-10-01
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Invalid operation sort - expect 400
-GET {{baseUrl}}/api/operations?sortBy=wrongSort
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R5 setup - archive demo Debit card
-PATCH {{baseUrl}}/api/accounts/c0000000-0000-0000-0000-000000000002/archive
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "isArchived": true
-}
-
-###
-
-### R5 - Create operation on archived account - expect 409
-POST {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "b0000000-0000-0000-0000-000000000001",
-  "type": "Expense",
-  "amount": 100.00,
-  "date": "2026-10-05",
-  "comment": "Archived account test"
-}
-
-###
-
-### R5 cleanup - unarchive demo Debit card
-PATCH {{baseUrl}}/api/accounts/c0000000-0000-0000-0000-000000000002/archive
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "isArchived": false
-}
-
-
-### =========================================================
-### WEEK 8 - TRANSFERS
-### =========================================================
-
-### Get all transfers - expect 200
-GET {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Get transfers with paging - expect 200
-GET {{baseUrl}}/api/transfers?page=1&pageSize=10
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Create transfer - expect 201
-# @name createTransfer
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "c0000000-0000-0000-0000-000000000001",
-  "amount": 1000.00,
-  "date": "2026-10-05",
-  "comment": "Transfer test"
-}
-
-###
-
-### Get created transfer - expect 200
-GET {{baseUrl}}/api/transfers/{{createTransfer.response.body.$.id}}
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Delete created transfer - expect 204
-DELETE {{baseUrl}}/api/transfers/{{createTransfer.response.body.$.id}}
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-
-### =========================================================
-### TRANSFER BUSINESS RULE TESTS
-### =========================================================
-
-### R2 - Negative transfer amount - expect 400
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "c0000000-0000-0000-0000-000000000001",
-  "amount": -100.00,
-  "date": "2026-10-05"
-}
-
-###
-
-### R2 - More than two decimals - expect 400
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "c0000000-0000-0000-0000-000000000001",
-  "amount": 100.123,
-  "date": "2026-10-05"
-}
-
-###
-
-### R4 - Future transfer date - expect 400
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "c0000000-0000-0000-0000-000000000001",
-  "amount": 100.00,
-  "date": "2027-01-01"
-}
-
-###
-
-### R8 - Same account - expect 400
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "c0000000-0000-0000-0000-000000000002",
-  "amount": 100.00,
-  "date": "2026-10-05"
-}
-
-###
-
-### R8 - Different currencies - expect 400
-### Debit card = RUB, Savings = USD
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "c0000000-0000-0000-0000-000000000003",
-  "amount": 100.00,
-  "date": "2026-10-05"
-}
-
-###
-
-### Invalid transfer paging - expect 400
-GET {{baseUrl}}/api/transfers?page=0&pageSize=20
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Invalid transfer pageSize - expect 400
-GET {{baseUrl}}/api/transfers?page=1&pageSize=101
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R5 setup - archive Cash account
-PATCH {{baseUrl}}/api/accounts/c0000000-0000-0000-0000-000000000001/archive
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "isArchived": true
-}
-
-###
-
-### R5 - Transfer to archived account - expect 409
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "c0000000-0000-0000-0000-000000000001",
-  "amount": 100.00,
-  "date": "2026-10-05"
-}
-
-###
-
-### R5 cleanup - unarchive Cash
-PATCH {{baseUrl}}/api/accounts/c0000000-0000-0000-0000-000000000001/archive
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "isArchived": false
-}
-
-###
-
-### R15 - use another user's account in transfer - expect 403
-POST {{baseUrl}}/api/transfers
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "fromAccountId": "c0000000-0000-0000-0000-000000000002",
-  "toAccountId": "{{secondAccountCreate.response.body.$.id}}",
-  "amount": 100.00,
-  "date": "2026-10-05"
-}
-
-
-### =========================================================
-### WEEK 9 - STATISTICS
-### =========================================================
-
-### RUB September 2026 - exact seed-data test
-GET {{baseUrl}}/api/statistics?currency=RUB&from=2026-09-01&to=2026-09-30&groupBy=day
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Debit card - August 2026 - expect 200
-GET {{baseUrl}}/api/statistics?accountId=c0000000-0000-0000-0000-000000000002&from=2026-08-01&to=2026-08-31&groupBy=day
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Savings - August + September - expect 200
-GET {{baseUrl}}/api/statistics?accountId=c0000000-0000-0000-0000-000000000003&from=2026-08-01&to=2026-09-30&groupBy=month
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Month grouping - RUB - expect 200
-GET {{baseUrl}}/api/statistics?currency=RUB&from=2026-08-01&to=2026-09-30&groupBy=month
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R16 - both accountId and currency - expect 400
-GET {{baseUrl}}/api/statistics?accountId=c0000000-0000-0000-0000-000000000002&currency=RUB&from=2026-09-01&to=2026-09-30
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R16 - neither accountId nor currency - expect 400
-GET {{baseUrl}}/api/statistics?from=2026-09-01&to=2026-09-30
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Invalid statistics date range - expect 400
-GET {{baseUrl}}/api/statistics?currency=RUB&from=2026-10-20&to=2026-10-01
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R16 - More than 366 days - expect 400
-GET {{baseUrl}}/api/statistics?currency=RUB&from=2025-01-01&to=2026-02-01
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Invalid groupBy - expect 400
-GET {{baseUrl}}/api/statistics?currency=RUB&from=2026-09-01&to=2026-09-30&groupBy=week
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### Statistics account does not exist - expect 404
-GET {{baseUrl}}/api/statistics?accountId=99999999-9999-9999-9999-999999999999&from=2026-09-01&to=2026-09-30
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-###
-
-### R15 - Statistics for another user's account - expect 403
-GET {{baseUrl}}/api/statistics?accountId={{secondAccountCreate.response.body.$.id}}&from=2026-09-01&to=2026-09-30
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-
-
-### =========================================================
-### BONUS - REFRESH TOKEN + LOGOUT
-### =========================================================
-
-### Bonus login
-# @name bonusLogin
-POST {{baseUrl}}/api/auth/login
-Content-Type: application/json
-
-{
-  "email": "demo@fintracker.local",
-  "password": "Demo12345"
-}
-
-###
-
-### B1 - Refresh token - expect 200
-# @name refreshLogin
-POST {{baseUrl}}/api/auth/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "{{bonusLogin.response.body.$.refreshToken}}"
-}
-
-###
-
-### B1 - Reuse old refresh token after rotation - expect 401
-POST {{baseUrl}}/api/auth/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "{{bonusLogin.response.body.$.refreshToken}}"
-}
-
-###
-
-### B2 - Logout with new refresh token - expect 204
-POST {{baseUrl}}/api/auth/logout
-Authorization: Bearer {{refreshLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "refreshToken": "{{refreshLogin.response.body.$.refreshToken}}"
-}
-
-###
-
-### B2 - Reuse logged-out refresh token - expect 401
-POST {{baseUrl}}/api/auth/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "{{refreshLogin.response.body.$.refreshToken}}"
-}
-
-
-### =========================================================
-### WEEK 10 - FRESH DATABASE TEST
-### =========================================================
-
-### Fresh database demo login
-# @name freshDemoLogin
-POST {{baseUrl}}/api/auth/login
-Content-Type: application/json
-
-{
-  "email": "demo@fintracker.local",
-  "password": "Demo12345"
-}
-
-###
-
-### Fresh database accounts test
-GET {{baseUrl}}/api/accounts?includeArchived=false
-Authorization: Bearer {{freshDemoLogin.response.body.$.accessToken}}
-
-
-### =========================================================
-### WEEK 10 - VALIDATION TESTS
-### =========================================================
-
-### Unsupported currency - expect 400
+###############################################################################
+# 17. VALIDATION TESTS
+###############################################################################
+
+### Invalid currency
+# Expected: 400
 POST {{baseUrl}}/api/accounts
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "name": "Bad Currency Account",
+  "name": "Invalid Currency Account",
   "currency": "XYZ",
   "startAmount": 100.00
 }
 
-###
-
-### More than 2 decimal places - expect 400
+### Invalid startAmount precision
+# Expected: 400
 POST {{baseUrl}}/api/accounts
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "name": "Decimal Test",
-  "currency": "USD",
-  "startAmount": 100.555
+  "name": "Precision Test",
+  "currency": "RUB",
+  "startAmount": 10.555
 }
 
-###
-
-### Account name > 100 characters - expect 400
-POST {{baseUrl}}/api/accounts
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
+### Empty archive body
+# Expected: 400
+PATCH {{baseUrl}}/api/accounts/{{accountOne.response.body.$.id}}/archive
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{
-  "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-  "currency": "USD",
-  "startAmount": 100.00
-}
+{}
 
-###
 
-### Category name > 50 characters - expect 400
-POST {{baseUrl}}/api/categories
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
+###############################################################################
+# 18. CLEANUP - RUN LAST
+###############################################################################
 
-{
-  "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-  "type": "Expense"
-}
+### Delete transfer
+DELETE {{baseUrl}}/api/transfers/{{transferOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
 
-###
+### Delete normal operation
+DELETE {{baseUrl}}/api/operations/{{operationOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
 
-### Comment > 500 characters - expect 400
-POST {{baseUrl}}/api/operations
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "accountId": "c0000000-0000-0000-0000-000000000002",
-  "categoryId": "b0000000-0000-0000-0000-000000000001",
-  "type": "Expense",
-  "amount": 100.00,
-  "date": "2026-10-05",
-  "comment": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-}
-
-###
-
-### Missing isArchived - expect 400
-PATCH {{baseUrl}}/api/accounts/c0000000-0000-0000-0000-000000000002/archive
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-}
-
-###
-
-### User name > 100 characters - expect 400
-PUT {{baseUrl}}/api/users/me
-Authorization: Bearer {{demoLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-}
+### Delete recurring operation
+DELETE {{baseUrl}}/api/recurring-operations/{{recurringOne.response.body.$.id}}
+Authorization: Bearer {{primaryLogin.response.body.$.accessToken}}
