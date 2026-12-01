@@ -14,6 +14,10 @@ using System.Text.Json.Serialization;
 using PersonalFinanceTracker.Api.Jobs;
 using Quartz;
 using Amazon.S3;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using PersonalFinanceTracker.Api.HealthChecks;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -392,6 +396,27 @@ builder.Services.AddScoped<
     IAttachmentService,
     AttachmentService>();
 
+builder.Services
+    .AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>(
+        "database",
+        failureStatus:
+            HealthStatus.Unhealthy,
+        tags:
+            new[] { "ready" })
+    .AddCheck<StorageHealthCheck>(
+        "storage",
+        failureStatus:
+            HealthStatus.Unhealthy,
+        tags:
+            new[] { "ready" })
+    .AddCheck<ExchangeRatesHealthCheck>(
+        "exchange-rates",
+        failureStatus:
+            HealthStatus.Degraded,
+        tags:
+            new[] { "ready" });
+
 var app = builder.Build();
 
 // Global exception handling
@@ -421,5 +446,65 @@ app.UseAuthorization();
 app.MapControllers();
 
 await app.Services.InitializeDatabaseAsync();
+app.MapHealthChecks(
+    "/health/live",
+    new HealthCheckOptions
+    {
+        Predicate = _ => false
+    });
 
+app.MapHealthChecks(
+    "/health/ready",
+    new HealthCheckOptions
+    {
+        Predicate =
+            registration =>
+                registration.Tags.Contains("ready"),
+
+        ResultStatusCodes =
+        {
+            [HealthStatus.Healthy] =
+                StatusCodes.Status200OK,
+
+            [HealthStatus.Degraded] =
+                StatusCodes.Status200OK,
+
+            [HealthStatus.Unhealthy] =
+                StatusCodes.Status503ServiceUnavailable
+        },
+
+        ResponseWriter =
+            async (context, report) =>
+            {
+                context.Response.ContentType =
+                    "application/json";
+
+                var response =
+                    new
+                    {
+                        status =
+                            report.Status.ToString(),
+
+                        entries =
+                            report.Entries.ToDictionary(
+                                entry =>
+                                    entry.Key,
+
+                                entry =>
+                                    new
+                                    {
+                                        status =
+                                            entry.Value.Status
+                                                .ToString(),
+
+                                        description =
+                                            entry.Value.Description
+                                    })
+                    };
+
+                await context.Response.WriteAsync(
+                    JsonSerializer.Serialize(
+                        response));
+            }
+    });
 app.Run();
