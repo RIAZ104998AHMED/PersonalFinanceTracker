@@ -10,11 +10,14 @@ namespace PersonalFinanceTracker.BusinessLogic.Services;
 public class OperationService : IOperationService
 {
     private readonly FinanceTrackerDbContext _dbContext;
+    private readonly IObjectStorage _objectStorage;
 
     public OperationService(
-        FinanceTrackerDbContext dbContext)
+        FinanceTrackerDbContext dbContext,
+        IObjectStorage objectStorage)
     {
         _dbContext = dbContext;
+        _objectStorage = objectStorage;
     }
 
     public async Task<PagedResult<OperationDto>> GetAllAsync(
@@ -372,8 +375,8 @@ public class OperationService : IOperationService
     }
 
     public async Task DeleteAsync(
-        Guid userId,
-        Guid id)
+    Guid userId,
+    Guid id)
     {
         var operation =
             await _dbContext.Operations
@@ -386,11 +389,33 @@ public class OperationService : IOperationService
                 "Operation was not found.");
         }
 
-        // R15
+        // R15 - verify that the operation belongs
+        // to the current user.
         await EnsureOperationOwnershipAsync(
             userId,
             operation);
 
+        // R23 - get the storage keys before the
+        // attachment metadata is deleted by cascade.
+        var attachmentStorageKeys =
+            await _dbContext.Attachments
+                .Where(a =>
+                    a.OperationId == id)
+                .Select(a =>
+                    a.StorageKey)
+                .ToListAsync();
+
+        // Delete the actual files from RustFS/S3.
+        foreach (var storageKey
+                 in attachmentStorageKeys)
+        {
+            await _objectStorage.DeleteAsync(
+                storageKey);
+        }
+
+        // Deleting the operation also deletes its
+        // Attachment database rows through the
+        // configured cascade relationship.
         _dbContext.Operations.Remove(
             operation);
 

@@ -72,7 +72,7 @@ public sealed class JobsController : ControllerBase
             result.Add(
                 new JobInfoDto(
                     jobName,
-                    trigger.CronExpressionString,
+                    trigger.CronExpressionString ?? string.Empty,
                     trigger.PreviousFireTimeUtc
                         ?.UtcDateTime,
                     trigger.NextFireTimeUtc

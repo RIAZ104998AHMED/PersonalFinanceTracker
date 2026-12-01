@@ -13,6 +13,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using PersonalFinanceTracker.Api.Jobs;
 using Quartz;
+using Amazon.S3;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -320,6 +321,76 @@ builder.Services.AddQuartzHostedService(options =>
 {
     options.WaitForJobsToComplete = true;
 });
+
+builder.Services
+    .AddOptions<StorageOptions>()
+    .Bind(
+        builder.Configuration.GetSection(
+            StorageOptions.SectionName))
+    .Validate(
+        options =>
+            Uri.TryCreate(
+                options.ServiceUrl,
+                UriKind.Absolute,
+                out _),
+        "Storage:ServiceUrl must be a valid absolute URL.")
+    .Validate(
+        options =>
+            !string.IsNullOrWhiteSpace(
+                options.BucketName),
+        "Storage:BucketName is required.")
+    .Validate(
+        options =>
+            !string.IsNullOrWhiteSpace(
+                options.AccessKey),
+        "Storage:AccessKey is required.")
+    .Validate(
+        options =>
+            !string.IsNullOrWhiteSpace(
+                options.SecretKey),
+        "Storage:SecretKey is required.")
+    .Validate(
+    options =>
+        options.MaxFileSizeBytes > 0,
+    "Storage:MaxFileSizeBytes must be greater than zero.")
+.Validate(
+    options =>
+        options.MaxFilesPerOperation > 0,
+    "Storage:MaxFilesPerOperation must be greater than zero.")
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<IAmazonS3>(
+    serviceProvider =>
+    {
+        var options =
+            serviceProvider
+                .GetRequiredService<
+                    IOptions<StorageOptions>>()
+                .Value;
+
+        var config =
+            new AmazonS3Config
+            {
+                ServiceURL =
+                    options.ServiceUrl,
+
+                ForcePathStyle =
+                    options.ForcePathStyle
+            };
+
+        return new AmazonS3Client(
+            options.AccessKey,
+            options.SecretKey,
+            config);
+    });
+
+builder.Services.AddScoped<
+    IObjectStorage,
+    S3ObjectStorage>();
+
+builder.Services.AddScoped<
+    IAttachmentService,
+    AttachmentService>();
 
 var app = builder.Build();
 

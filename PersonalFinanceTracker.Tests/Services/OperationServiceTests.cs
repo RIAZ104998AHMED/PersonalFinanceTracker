@@ -1,4 +1,5 @@
-﻿using PersonalFinanceTracker.BusinessLogic.DTOs;
+﻿using Microsoft.EntityFrameworkCore;
+using PersonalFinanceTracker.BusinessLogic.DTOs;
 using PersonalFinanceTracker.BusinessLogic.Exceptions;
 using PersonalFinanceTracker.BusinessLogic.Services;
 using PersonalFinanceTracker.DataAccess.Entities;
@@ -41,8 +42,13 @@ public class OperationServiceTests
 
         await db.SaveChangesAsync();
 
+        var objectStorage =
+     new FakeObjectStorage();
+
         var service =
-            new OperationService(db);
+            new OperationService(
+                db,
+                objectStorage);
 
         var request =
             new CreateOperationRequest
@@ -96,8 +102,13 @@ public class OperationServiceTests
 
         await db.SaveChangesAsync();
 
+        var objectStorage =
+    new FakeObjectStorage();
+
         var service =
-            new OperationService(db);
+            new OperationService(
+               db,
+                objectStorage);
 
         var request =
             new CreateOperationRequest
@@ -146,8 +157,13 @@ public class OperationServiceTests
 
         await db.SaveChangesAsync();
 
+        var objectStorage =
+    new FakeObjectStorage();
+
         var service =
-            new OperationService(db);
+            new OperationService(
+                db,
+                objectStorage);
 
         var request =
             new CreateOperationRequest
