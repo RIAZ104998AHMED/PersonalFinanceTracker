@@ -18,8 +18,26 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PersonalFinanceTracker.Api.HealthChecks;
 using System.Text.Json;
+using Serilog;
+using Serilog.Context;
+using System.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog(
+    (context, services, configuration) =>
+    {
+        configuration
+            .ReadFrom.Configuration(context.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext()
+            .Enrich.WithProperty(
+                "Application",
+                "PersonalFinanceTracker")
+            .Enrich.WithProperty(
+                "Environment",
+                context.HostingEnvironment.EnvironmentName);
+    });
 
 // Controllers + JSON
 builder.Services
@@ -419,6 +437,33 @@ builder.Services
 
 var app = builder.Build();
 
+app.UseSerilogRequestLogging(options =>
+{
+    options.MessageTemplate =
+        "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms";
+
+    options.EnrichDiagnosticContext =
+        (diagnosticContext, httpContext) =>
+        {
+            diagnosticContext.Set(
+                "TraceId",
+                Activity.Current?.TraceId.ToString()
+                ?? httpContext.TraceIdentifier);
+
+            var userId =
+                httpContext.User.FindFirst("sub")?.Value
+                ?? httpContext.User.FindFirst(
+                    System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                diagnosticContext.Set(
+                    "UserId",
+                    userId);
+            }
+        };
+});
+
 // Global exception handling
 app.UseExceptionHandler();
 
@@ -441,6 +486,27 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var traceId =
+        Activity.Current?.TraceId.ToString()
+        ?? context.TraceIdentifier;
+
+    var userId =
+        context.User.FindFirst("sub")?.Value
+        ?? context.User.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+    using (LogContext.PushProperty(
+        "TraceId",
+        traceId))
+    using (LogContext.PushProperty(
+        "UserId",
+        userId ?? "anonymous"))
+    {
+        await next();
+    }
+});
 app.UseAuthorization();
 
 app.MapControllers();
