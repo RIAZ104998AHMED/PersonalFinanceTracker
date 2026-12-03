@@ -12,8 +12,10 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // DataAccess / DbContext
         services.AddDataAccess(configuration);
 
+        // Project 1
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
@@ -21,6 +23,28 @@ public static class DependencyInjection
         services.AddScoped<IOperationService, OperationService>();
         services.AddScoped<ITransferService, TransferService>();
         services.AddScoped<IStatisticsService, StatisticsService>();
+
+        
+        // Project 2
+        services.AddHttpClient<
+            IExchangeRateClient,
+            BankOfRussiaExchangeRateClient>();
+
+        services.AddScoped<
+            IExchangeRateService,
+            ExchangeRateService>();
+
+        services.AddScoped<
+            IAccountSummaryService,
+            AccountSummaryService>();
+
+        services.AddScoped<
+            IRecurringOperationService,
+            RecurringOperationService>();
+
+        services.AddScoped<
+            IRecurringOperationProcessor,
+            RecurringOperationProcessor>();
 
         return services;
     }

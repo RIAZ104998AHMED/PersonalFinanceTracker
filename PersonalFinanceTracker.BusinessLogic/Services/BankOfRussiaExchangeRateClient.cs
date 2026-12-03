@@ -1,12 +1,13 @@
-﻿using System.Globalization;
-using System.Text;
-using System.Xml.Linq;
+﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PersonalFinanceTracker.BusinessLogic.Configuration;
 using PersonalFinanceTracker.BusinessLogic.Interfaces;
 using PersonalFinanceTracker.BusinessLogic.Models;
+using System.Globalization;
+using System.Text;
+using System.Xml.Linq;
 
-namespace PersonalFinanceTracker.Api.Services;
+namespace PersonalFinanceTracker.BusinessLogic.Services;
 
 public sealed class BankOfRussiaExchangeRateClient
     : IExchangeRateClient

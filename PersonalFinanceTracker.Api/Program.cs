@@ -11,7 +11,7 @@ using PersonalFinanceTracker.BusinessLogic.Interfaces;
 using PersonalFinanceTracker.BusinessLogic.Services;
 using System.Text;
 using System.Text.Json.Serialization;
-using PersonalFinanceTracker.Api.Jobs;
+using PersonalFinanceTracker.BusinessLogic.Jobs;
 using Quartz;
 using Amazon.S3;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -278,71 +278,22 @@ builder.Services.AddQuartz(q =>
 
         store.UseClustering();
     });
+});
 
-    var recurringJobKey =
+var recurringJobKey =
         new JobKey(
             RecurringOperationsJob.JobName);
-
-    q.AddJob<RecurringOperationsJob>(
-        options =>
-            options.WithIdentity(
-                recurringJobKey));
-
-    q.AddTrigger(options =>
-        options
-            .ForJob(recurringJobKey)
-            .WithIdentity(
-                "recurring-operations-trigger")
-            .WithCronSchedule(
-                builder.Configuration[
-                    "Jobs:RecurringOperationsCron"]
-                ?? "0 5 0 * * ?",
-                cron =>
-                {
-                    cron.InTimeZone(
-                        TimeZoneInfo.Utc);
-
-                    cron.WithMisfireInstruction(
-    CronTriggerMisfireInstruction.FireAndProceed);
-                }));
+ 
     var exchangeRatesJobKey =
     new JobKey(
         ExchangeRatesJob.JobName);
 
-    q.AddJob<ExchangeRatesJob>(
-        options =>
-            options.WithIdentity(
-                exchangeRatesJobKey));
-
-    q.AddTrigger(options =>
-        options
-            .ForJob(exchangeRatesJobKey)
-            .WithIdentity(
-                "exchange-rates-trigger")
-            .WithCronSchedule(
-                builder.Configuration[
-                    "Jobs:ExchangeRatesCron"]
-                ?? "0 10 0 * * ?",
-                cron =>
-                {
-                    cron.InTimeZone(
-                        TimeZoneInfo.Utc);
-
-                    cron.WithMisfireInstruction(
-                        CronTriggerMisfireInstruction.FireAndProceed);
-                }));
-});
 
 builder.Services.Configure<QuartzOptions>(
     options =>
     {
         options.Scheduling.IgnoreDuplicates = true;
     });
-
-builder.Services.AddQuartzHostedService(options =>
-{
-    options.WaitForJobsToComplete = true;
-});
 
 builder.Services
     .AddOptions<StorageOptions>()

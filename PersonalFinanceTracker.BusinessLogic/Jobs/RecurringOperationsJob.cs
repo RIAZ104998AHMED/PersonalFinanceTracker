@@ -1,8 +1,9 @@
-﻿using System.Diagnostics;
+﻿using Microsoft.Extensions.Logging;
 using PersonalFinanceTracker.BusinessLogic.Interfaces;
 using Quartz;
+using System.Diagnostics;
 
-namespace PersonalFinanceTracker.Api.Jobs;
+namespace PersonalFinanceTracker.BusinessLogic.Jobs;
 
 [DisallowConcurrentExecution]
 public sealed class RecurringOperationsJob : IJob
